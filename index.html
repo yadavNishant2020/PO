@@ -32,6 +32,7 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}.app{max-width:1
 <aside class="sidebar">
  <button class="navbtn active" data-view="overview"><span>▦</span> Overview</button>
  <button class="navbtn" data-view="curriculum"><span>▤</span> 28-day curriculum</button>
+ <button class="navbtn" data-view="assessments"><span>◉</span> Performance & scores</button>
  <button class="navbtn" data-view="applications"><span>⌕</span> Job applications</button>
  <button class="navbtn" data-view="portfolio"><span>◈</span> Portfolio deliverables</button>
  <button class="navbtn" data-view="interviews"><span>◎</span> Interview practice</button>
@@ -60,7 +61,16 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}.app{max-width:1
  <div id="curriculumWeeks"></div>
  <div id="dayDetail"></div>
 </section>
-<section class="view" id="applications">
+ <section class="view" id="assessments">
+  <div class="hero"><div class="eyebrow">One source of truth</div><h2>Performance & assessment history</h2><p>Learning completion and demonstrated capability are tracked separately. A completed day is not automatically a passed assessment.</p></div>
+  <div class="stats"><div class="stat"><strong id="assessedCount">0</strong><small>Scored records</small></div><div class="stat"><strong id="averageScore">—</strong><small>Average score</small></div><div class="stat"><strong id="pendingCount">0</strong><small>Formal scores pending</small></div><div class="stat"><strong id="learningDoneCount">0/28</strong><small>Learning days complete</small></div></div>
+  <div class="sectionhead"><h3>Assessment history</h3><span class="muted small">Historical records</span></div><div id="assessmentHistory"></div>
+  <div class="card" style="margin-top:14px"><h3>Record or update an assessment</h3><p class="muted small">Enter a score only after a quiz, case exercise or reviewed performance. Keep evidence and gaps specific.</p>
+   <div class="grid2"><select class="field" id="assessmentKey"><option value="day1part1">Day 1 — Part 1: Product fundamentals</option><option value="day1part2">Day 1 — Part 2: Product vs Project vs Service</option><option value="day2">Day 2: Roles and decision-making</option></select><input class="field" id="assessmentScore" type="number" min="0" max="10" step="0.5" placeholder="Score out of 10"></div>
+   <textarea class="note" id="assessmentStrengths" placeholder="Strengths demonstrated..."></textarea><textarea class="note" id="assessmentGaps" placeholder="Mistakes, reasoning gaps and improvement areas..."></textarea><textarea class="note" id="assessmentEvidence" placeholder="Evidence: answers, examples, scenario performance and date..."></textarea><p><button class="btn primary" id="saveAssessment">Save assessment score</button></p>
+  </div>
+ </section>
+ <section class="view" id="applications">
  <div class="hero"><div class="eyebrow">Parallel track</div><h2>Job application tracker</h2><p>Start applying from Day 1. Prioritise Product Manager, Technical Product Manager, Associate Product Manager and suitable platform or enterprise product roles.</p></div>
  <div class="card">
   <h3>Add an application</h3>
@@ -186,10 +196,22 @@ const resources=[
  ["Naukri","India-focused Product Manager and Technical Product Manager job search.","https://www.naukri.com/"]
 ];
 const KEY="pmBootcamp28_v2";
-let state={checks:{},notes:{},hours:[],apps:[],portfolio:{},questions:{},mocks:[],dayStatus:{},assessmentScores:{1:8}};
+let state={checks:{},notes:{},hours:[],apps:[],portfolio:{},questions:{},mocks:[],dayStatus:{},assessmentScores:{},assessments:[]};
 let currentDay=0;
-function load(){try{const raw=localStorage.getItem(KEY)||localStorage.getItem("poBootcamp28_v1");const x=raw?JSON.parse(raw):null;if(x)state={...state,...x};if(raw&&!localStorage.getItem(KEY))localStorage.setItem(KEY,raw)}catch(e){} state.assessmentScores={...(state.assessmentScores||{}),1:8};
- state.dayStatus={...(state.dayStatus||{}),1:true};
+function load(){try{const raw=localStorage.getItem(KEY)||localStorage.getItem("poBootcamp28_v1");const x=raw?JSON.parse(raw):null;if(x)state={...state,...x};if(raw&&!localStorage.getItem(KEY))localStorage.setItem(KEY,raw)}catch(e){} state.assessmentScores={...(state.assessmentScores||{})};
+  state.assessments=Array.isArray(state.assessments)?state.assessments:[];
+  if(!state.assessmentHistoryMigrated){
+   const history=[
+    {id:"day1part1",day:1,title:"Day 1 — Part 1: Product fundamentals",status:"scored",score:7.5,date:"15–17 Dec 2026",basis:"Original recorded assessment",strengths:"Understands product fundamentals; identifies users and customer problems; applies concepts to RLCO.",gaps:"ROI and business terminology; evidence-based business reasoning; structured interview answers.",evidence:"Original assessment history. Score retained as 7.5/10."},
+    {id:"day1part2",day:1,title:"Day 1 — Part 2: Product vs Project vs Service",status:"pending",score:null,date:"17 Dec 2026",basis:"Practice completed; formal score pending",strengths:"Correctly differentiated product, project and service; applied all three perspectives to RLCO Staff QR Code; understood outputs versus outcomes.",gaps:"Distinguish intended outcomes from proven results using actual data.",evidence:"Practice and discussion completed. No formal score was recorded."},
+    {id:"day2",day:2,title:"Day 2: Roles and decision-making",status:"scored",score:7,date:"19 Dec 2026",basis:"Retrospective coach assessment",strengths:"Problem-first thinking; identified retailer friction; asked clarifying questions; considered validation and compliance risks; connected improvements to completion and drop-off metrics.",gaps:"Strengthen independent root-cause analysis before suggesting solutions; make answers more structured and concise; validate proposed changes with evidence.",evidence:"Retrospective score based on the completed guided RLCO scenario and role-distinction discussion. This was not a separately administered formal quiz."}
+   ];
+   const known=new Set(state.assessments.map(a=>a.id));
+   history.forEach(a=>{if(!known.has(a.id))state.assessments.push(a)});
+   state.assessmentHistoryMigrated=true;
+  }
+  state.assessmentScores={...(state.assessmentScores||{}),1:7.5,2:7};
+ state.dayStatus={...(state.dayStatus||{}),1:true,2:true};
  // Day 2 completion record from the guided learning session on 19 Dec 2026.
  if(!state.day2RecordUpdated){
   state.dayStatus[2]=true;
@@ -259,7 +281,7 @@ function studyGuideFor(day,title){
  <p class="small" style="margin-top:10px">YouTube search results are suggestions, not endorsements. Prefer official channels and clear demonstrations, especially when software interfaces may have changed.</p></div>`;
 }
 
-function openDay(n){currentDay=n;showView("curriculum");const x=allDays().find(a=>a.day===n),d=x.data;const checks=dayChecks(n);document.getElementById("dayDetail").innerHTML=`<div class="daylayout"><div class="card daycontent"><div class="eyebrow">Week ${x.week+1} · Day ${n}</div><h2>${d[0]}</h2><p class="muted">${d[1]}</p>${studyGuideFor(n,d[0])}${n===1?`<div class="studyguide"><b>Day 1 completion record</b><p>Previously completed and assessed: <b>8/10</b>. This is carried forward from your learning history; it is not a newly generated score. Revise the concepts below if needed, but you do not need to repeat Day 1.</p></div>`:""}${n===2?`<div class="studyguide"><b>Day 2 completion record · 19 December 2026</b><p>Completed. Role distinctions were revised and applied to RLCO: retailer onboarding friction, duplicate fields, validation/compliance risk, missed final submission, root-cause questions and outcome measures. Your detailed session summary is saved in the Day 2 notes below.</p></div>`:""}<h3>Learning objectives and practical work</h3>${d[2].map((t,i)=>`<label class="checkrow"><input type="checkbox" data-task="${i}" ${checks.includes(i)?"checked":""}><span>${t}</span></label>`).join("")}<h3>Interview questions</h3><ul>${d[3].map(q=>`<li>${q}</li>`).join("")}</ul><h3>Learning notes and reflections</h3><textarea class="note" id="dayNote" placeholder="Write your explanations, examples, questions and areas to revisit...">${escapeHtml(state.notes[n]||"")}</textarea><div class="row" style="margin-top:12px"><button class="btn primary" id="saveDay">Save notes</button><button class="btn" id="markDay">${dayDone(n)?"Mark incomplete":"Mark day complete"}</button><button class="btn" id="prevDay" ${n===1?"disabled":""}>Previous day</button><button class="btn" id="nextDay" ${n===28?"disabled":""}>Next day</button></div></div><aside class="card" style="padding:16px;height:max-content"><h3>Day checklist</h3><p class="muted small">Complete each practical objective. Mark the day complete when you can explain and apply the concepts, not just after reading them.</p><div class="progress"><i id="dayBar" style="width:${checks.length/d[2].length*100}%"></i></div><p class="small muted" id="dayCount">${checks.length}/${d[2].length} tasks complete</p><h4>Suggested time allocation</h4><p class="small">Concept learning: 2h<br>Examples and deep dive: 1.5h<br>Practical work: 2h<br>Interview practice and revision: 1h</p><h4>Readiness check</h4><p class="small muted">Can you explain the concept without notes? Can you apply it to RLCO? Can you defend your decision to a stakeholder?</p><button class="btn" id="goCurriculum">Back to all days</button></aside></div>`;
+function openDay(n){currentDay=n;showView("curriculum");const x=allDays().find(a=>a.day===n),d=x.data;const checks=dayChecks(n);document.getElementById("dayDetail").innerHTML=`<div class="daylayout"><div class="card daycontent"><div class="eyebrow">Week ${x.week+1} · Day ${n}</div><h2>${d[0]}</h2><p class="muted">${d[1]}</p>${studyGuideFor(n,d[0])}${n===1?`<div class="studyguide"><b>Day 1 completion record</b><p>Previously assessed: <b>7.5/10</b> for Day 1 Part 1. Day 1 Part 2 practice is complete; its formal score remains pending. See Performance & scores for the history. Revise the concepts below if needed, but you do not need to repeat Day 1.</p></div>`:""}${n===2?`<div class="studyguide"><b>Day 2 completion record · 19 December 2026</b><p>Learning completed and retrospectively assessed at <b>7/10</b>. Role distinctions were revised and applied to RLCO: retailer onboarding friction, duplicate fields, validation/compliance risk, missed final submission, root-cause questions and outcome measures. Your detailed session summary is saved in the Day 2 notes below.</p></div>`:""}<h3>Learning objectives and practical work</h3>${d[2].map((t,i)=>`<label class="checkrow"><input type="checkbox" data-task="${i}" ${checks.includes(i)?"checked":""}><span>${t}</span></label>`).join("")}<h3>Interview questions</h3><ul>${d[3].map(q=>`<li>${q}</li>`).join("")}</ul><h3>Learning notes and reflections</h3><textarea class="note" id="dayNote" placeholder="Write your explanations, examples, questions and areas to revisit...">${escapeHtml(state.notes[n]||"")}</textarea><div class="row" style="margin-top:12px"><button class="btn primary" id="saveDay">Save notes</button><button class="btn" id="markDay">${dayDone(n)?"Mark incomplete":"Mark day complete"}</button><button class="btn" id="prevDay" ${n===1?"disabled":""}>Previous day</button><button class="btn" id="nextDay" ${n===28?"disabled":""}>Next day</button></div></div><aside class="card" style="padding:16px;height:max-content"><h3>Day checklist</h3><p class="muted small">Complete each practical objective. Mark the day complete when you can explain and apply the concepts, not just after reading them.</p><div class="progress"><i id="dayBar" style="width:${checks.length/d[2].length*100}%"></i></div><p class="small muted" id="dayCount">${checks.length}/${d[2].length} tasks complete</p><h4>Suggested time allocation</h4><p class="small">Concept learning: 2h<br>Examples and deep dive: 1.5h<br>Practical work: 2h<br>Interview practice and revision: 1h</p><h4>Readiness check</h4><p class="small muted">Can you explain the concept without notes? Can you apply it to RLCO? Can you defend your decision to a stakeholder?</p><button class="btn" id="goCurriculum">Back to all days</button></aside></div>`;
 document.querySelectorAll("[data-task]").forEach(c=>c.addEventListener("change",()=>{let a=dayChecks(n).filter(v=>v!==Number(c.dataset.task));if(c.checked)a.push(Number(c.dataset.task));state.checks[n]=a;document.getElementById("dayBar").style.width=a.length/d[2].length*100+"%";document.getElementById("dayCount").textContent=a.length+"/"+d[2].length+" tasks complete";save()}));
 document.getElementById("copyStudyPrompt").onclick=(e)=>{e.preventDefault();const t=document.getElementById("studyPrompt").textContent;navigator.clipboard?.writeText(t).then(()=>toast("Study prompt copied")).catch(()=>toast("Select and copy the prompt manually"))};
 document.getElementById("dayNote").addEventListener("input",()=>{state.notes[n]=document.getElementById("dayNote").value;save()});
@@ -267,8 +289,41 @@ document.getElementById("saveDay").onclick=()=>{state.notes[n]=document.getEleme
 document.getElementById("markDay").onclick=()=>{state.dayStatus[n]=!dayDone(n);save();openDay(n);toast(state.dayStatus[n]?"Day marked complete":"Day marked incomplete")};
 document.getElementById("prevDay").onclick=()=>openDay(n-1);document.getElementById("nextDay").onclick=()=>openDay(n+1);document.getElementById("goCurriculum").onclick=()=>{document.getElementById("dayDetail").innerHTML="";renderWeeks("curriculumWeeks")};
 }
-function showView(v){document.querySelectorAll(".view").forEach(e=>e.classList.toggle("active",e.id===v));document.querySelectorAll(".navbtn").forEach(e=>e.classList.toggle("active",e.dataset.view===v));if(v==="applications")renderApps();if(v==="portfolio")renderPortfolio();if(v==="interviews")renderQuestions()}
+function showView(v){document.querySelectorAll(".view").forEach(e=>e.classList.toggle("active",e.id===v));document.querySelectorAll(".navbtn").forEach(e=>e.classList.toggle("active",e.dataset.view===v));if(v==="assessments")renderAssessments();if(v==="applications")renderApps();if(v==="portfolio")renderPortfolio();if(v==="interviews")renderQuestions()}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function renderAssessments(){
+ const scored=state.assessments.filter(a=>a.status==="scored"&&Number.isFinite(Number(a.score)));
+ const pending=state.assessments.filter(a=>a.status!=="scored");
+ const avg=scored.length?scored.reduce((n,a)=>n+Number(a.score),0)/scored.length:null;
+ document.getElementById("assessedCount").textContent=scored.length;
+ document.getElementById("averageScore").textContent=avg===null?"—":avg.toFixed(1)+"/10";
+ document.getElementById("pendingCount").textContent=pending.length;
+ document.getElementById("learningDoneCount").textContent=allDays().filter(x=>dayDone(x.day)).length+"/28";
+ document.getElementById("assessmentHistory").innerHTML=state.assessments.map(a=>
+  '<div class="card" style="margin-bottom:10px"><div class="row"><div style="flex:3"><h3>'+escapeHtml(a.title)+'</h3><p class="muted small">'+escapeHtml(a.date||"Date not recorded")+' · Learning day: '+(dayDone(a.day)?"Complete":"In progress")+'</p></div><div style="text-align:right"><b style="font-size:22px">'+(a.status==="scored"?escapeHtml(a.score)+"/10":"—")+'</b><div class="pill">'+(a.status==="scored"?escapeHtml(a.basis||"Scored"):"Formal score pending")+'</div></div></div><div class="grid2"><div><b class="small">Strengths</b><p class="small muted">'+escapeHtml(a.strengths||"Not recorded")+'</p></div><div><b class="small">Improvement areas</b><p class="small muted">'+escapeHtml(a.gaps||"Not recorded")+'</p></div></div><p class="small"><b>Evidence:</b> <span class="muted">'+escapeHtml(a.evidence||"Not recorded")+'</span></p><button class="btn" data-edit-assessment="'+escapeHtml(a.id)+'">Edit / record score</button></div>'
+ ).join("");
+ document.querySelectorAll("[data-edit-assessment]").forEach(b=>b.onclick=()=>{
+  const a=state.assessments.find(x=>x.id===b.dataset.editAssessment);if(!a)return;
+  document.getElementById("assessmentKey").value=a.id;
+  document.getElementById("assessmentScore").value=a.status==="scored"?a.score:"";
+  document.getElementById("assessmentStrengths").value=a.strengths||"";
+  document.getElementById("assessmentGaps").value=a.gaps||"";
+  document.getElementById("assessmentEvidence").value=a.evidence||"";
+  document.getElementById("assessmentScore").focus();
+ });
+}
+document.getElementById("saveAssessment").onclick=()=>{
+ const id=document.getElementById("assessmentKey").value;
+ const scoreText=document.getElementById("assessmentScore").value;
+ const score=Number(scoreText);
+ if(scoreText===""||!Number.isFinite(score)||score<0||score>10){toast("Enter a valid score from 0 to 10");return}
+ const a=state.assessments.find(x=>x.id===id);if(!a){toast("Assessment record not found");return}
+ a.score=score;a.status="scored";a.basis="Assessment recorded";a.date=new Date().toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});
+ a.strengths=document.getElementById("assessmentStrengths").value.trim();
+ a.gaps=document.getElementById("assessmentGaps").value.trim();
+ a.evidence=document.getElementById("assessmentEvidence").value.trim();
+ state.assessmentScores[a.day]=score;save();renderAssessments();toast("Assessment score saved");
+};
 function renderPortfolio(){document.getElementById("portfolioItems").innerHTML=portfolio.map((p,i)=>`<div class="card" style="margin-bottom:10px"><div class="row"><div><span class="pill">${p[1]}</span><h3 style="margin:8px 0 4px">${p[0]}</h3><p class="muted small">${p[2]}</p></div><label class="checkrow"><input type="checkbox" data-port="${i}" ${state.portfolio[i]?"checked":""}>Completed</label></div><textarea class="note" data-portnote="${i}" placeholder="Link, file location, evidence, feedback and next improvements...">${escapeHtml(state.portfolio["note"+i]||"")}</textarea></div>`).join("");document.querySelectorAll("[data-port]").forEach(c=>c.onchange=()=>{state.portfolio[c.dataset.port]=c.checked;save()});document.querySelectorAll("[data-portnote]").forEach(t=>t.onchange=()=>{state.portfolio["note"+t.dataset.portnote]=t.value;save()})}
 function renderApps(){const tb=document.getElementById("appRows");tb.innerHTML=state.apps.map((a,i)=>`<tr><td><b>${escapeHtml(a.company)}</b><br><span class="muted">${escapeHtml(a.role)}</span></td><td>${escapeHtml(a.date||"—")}</td><td><select class="field" data-status="${i}">${["Saved","Applied","Recruiter screen","Interview","Assessment","Offer","Rejected","On hold"].map(s=>`<option ${a.status===s?"selected":""}>${s}</option>`).join("")}</select></td><td>${escapeHtml(a.contact||"")}<br><span class="muted">${escapeHtml(a.notes||"")}</span></td><td>${a.link?`<a class="resource" href="${escapeHtml(a.link)}" target="_blank" rel="noopener">Open ↗</a>`:"—"}</td><td><button class="btn danger" data-delapp="${i}">Delete</button></td></tr>`).join("");document.getElementById("appEmpty").style.display=state.apps.length?"none":"block";document.getElementById("appCount").textContent=state.apps.length+" applications";tb.querySelectorAll("[data-status]").forEach(s=>s.onchange=()=>{state.apps[Number(s.dataset.status)].status=s.value;save()});tb.querySelectorAll("[data-delapp]").forEach(b=>b.onclick=()=>{if(confirm("Delete this application?")){state.apps.splice(Number(b.dataset.delapp),1);save();renderApps()}})}
 function renderQuestions(){const el=document.getElementById("questionList");let last="";el.innerHTML=questions.map((q,i)=>{const head=q[0]!==last?`<h4 style="margin:18px 0 8px">${q[0]}</h4>`:"";last=q[0];return `${head}<label class="checkrow"><input type="checkbox" data-q="${i}" ${state.questions[i]?"checked":""}><span>${i+1}. ${q[1]}</span></label>`}).join("");el.querySelectorAll("[data-q]").forEach(c=>c.onchange=()=>{state.questions[c.dataset.q]=c.checked;save();document.getElementById("qCount").textContent=Object.values(state.questions).filter(Boolean).length+"/"+questions.length+" prepared";document.getElementById("qBar").style.width=Object.values(state.questions).filter(Boolean).length/questions.length*100+"%"});document.getElementById("mockRows").innerHTML=state.mocks.map(m=>`<div style="border-top:1px solid var(--line);padding:9px 0"><b>${escapeHtml(m.type)}</b> · ${escapeHtml(m.date||"No date")} · Score ${escapeHtml(m.score||"—")}/10<br><span class="muted small">${escapeHtml(m.gap||"")}</span></div>`).join("")||'<p class="muted small">No mock interviews logged yet.</p>'}
@@ -281,8 +336,8 @@ document.getElementById("addMock").onclick=()=>{const type=document.getElementBy
 document.getElementById("exportBtn").onclick=()=>{const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="product-manager-bootcamp-progress.json";a.click();URL.revokeObjectURL(a.href);toast("Progress exported")};
 document.getElementById("importBtn").onclick=()=>document.getElementById("importFile").click();
 document.getElementById("importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text());state={...state,...x};save();renderAll();toast("Progress imported")}catch(err){toast("Could not read that progress file")}e.target.value=""};
-document.getElementById("resetBtn").onclick=()=>{if(confirm("This will erase saved lessons, notes, applications and progress from this browser. Export first if you want a backup. Continue?")){localStorage.removeItem(KEY);state={checks:{},notes:{},hours:[],apps:[],portfolio:{},questions:{},mocks:[],dayStatus:{1:true},assessmentScores:{1:8}};renderAll();toast("Local progress reset")}};
-function renderAll(){updateStats();renderWeeks("curriculumWeeks");renderPortfolio();renderApps();renderQuestions();renderResources()}
+document.getElementById("resetBtn").onclick=()=>{if(confirm("This will erase saved lessons, notes, applications and progress from this browser. Export first if you want a backup. Continue?")){localStorage.removeItem(KEY);state={checks:{},notes:{},hours:[],apps:[],portfolio:{},questions:{},mocks:[],dayStatus:{1:true},assessmentScores:{1:7.5,2:7},assessments:[],assessmentHistoryMigrated:false};renderAll();toast("Local progress reset")}};
+function renderAll(){updateStats();renderWeeks("curriculumWeeks");renderAssessments();renderPortfolio();renderApps();renderQuestions();renderResources()}
 load();renderAll();
 </script>
 </body>
