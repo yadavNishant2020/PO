@@ -52,7 +52,7 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}.app{max-width:1
  <div class="card" style="margin-bottom:14px"><h3>Your daily learning method</h3><p class="muted small">ChatGPT teaches and tests you · YouTube demonstrates · official documentation verifies. Every day includes a tailored ChatGPT prompt, YouTube search and reference link.</p></div><div class="sectionhead"><h3>Four learning phases</h3><span class="muted small">Select a day to open its lesson</span></div>
  <div id="overviewWeeks"></div>
  <div class="grid2">
-  <div class="card"><h3>Today's focus</h3><p class="muted small" id="todayFocus">Day 1 complete · Product Management foundations · Assessment: 8/10.</p><button class="btn primary" id="todayBtn">Open next incomplete day</button></div>
+  <div class="card"><h3>Today's focus</h3><p class="muted small" id="todayFocus">Day 1 complete · Product Management foundations · Assessment: 7.5/10 (Part 1); Day 2: 7/10.</p><button class="btn primary" id="todayBtn">Open next incomplete day</button></div>
   <div class="card"><h3>Daily study log</h3><p class="muted small">Record focused learning time. Aim for focused learning and practical work; adjust study time to your energy and schedule.</p><div class="row"><input class="field" id="hoursInput" type="number" min="0" max="24" step=".5" placeholder="Hours today"><button class="btn" id="logHours">Log hours</button></div><p class="small muted" id="hoursMsg"></p></div>
  </div>
 </section>
@@ -336,7 +336,7 @@ document.getElementById("addMock").onclick=()=>{const type=document.getElementBy
 document.getElementById("exportBtn").onclick=()=>{const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="product-manager-bootcamp-progress.json";a.click();URL.revokeObjectURL(a.href);toast("Progress exported")};
 document.getElementById("importBtn").onclick=()=>document.getElementById("importFile").click();
 document.getElementById("importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text());state={...state,...x};save();renderAll();toast("Progress imported")}catch(err){toast("Could not read that progress file")}e.target.value=""};
-document.getElementById("resetBtn").onclick=()=>{if(confirm("This will erase saved lessons, notes, applications and progress from this browser. Export first if you want a backup. Continue?")){localStorage.removeItem(KEY);state={checks:{},notes:{},hours:[],apps:[],portfolio:{},questions:{},mocks:[],dayStatus:{1:true},assessmentScores:{1:7.5,2:7},assessments:[],assessmentHistoryMigrated:false};renderAll();toast("Local progress reset")}};
+document.getElementById("resetBtn").onclick=()=>{if(confirm("This will erase saved lessons, notes, applications and progress from this browser. Export first if you want a backup. Continue?")){localStorage.removeItem(KEY);state={checks:{},notes:{},hours:[],apps:[],portfolio:{},questions:{},mocks:[],dayStatus:{1:true,2:true},assessmentScores:{1:7.5,2:7},assessments:[],assessmentHistoryMigrated:false};load();renderAll();toast("Local progress reset")}};
 function renderAll(){updateStats();renderWeeks("curriculumWeeks");renderAssessments();renderPortfolio();renderApps();renderQuestions();renderResources()}
 load();renderAll();
 </script>
